@@ -9,6 +9,7 @@
 
 struct FSimConfirmedFrame;
 struct FSimAction;
+class AFactoryGrid;
 
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnLocalSimAdvance, int32, NewTime);
@@ -27,34 +28,25 @@ public:
 	
 	static AFactoryGameState& Get(const AActor* Context);
 	
-	virtual void BeginPlay() override;
 	virtual void EndPlay(EEndPlayReason::Type EndPlayReason) override;
 
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	
 	bool IsReadyForLocalSim() const;
 	void RegisterGrid(AFactoryGrid* InGrid);
 
-	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
-
 	static int32 GetLocalSimTime(AActor* Context);
 
-	void Local_SimTick();
-	
 	// Local sim is LOCKED, waiting to catchup with the server 
 	UFUNCTION(BlueprintPure)
 	bool IsLocalSimUpToDate();
-
+	
+	void Local_SimTick();
+	
 	// Confirm our current time, along with any acitons that took place on this timestamp.
 	static void Local_ConfirmFrame(const AActor* Context, const FSimConfirmedFrame& InFrame);
-
 	
 protected:
-
-	// Starting location for spawning our grid class.
-	UPROPERTY(EditAnywhere)
-	FVector GridSpawnLocation = FVector::ZeroVector;
-	
-	UPROPERTY(EditAnywhere)
-	float TimePerLocalSimTick = 1.0f;
 
 	// Local sim time, not replicated. We advance this local sim time to our replicated target Server_TargetSimTime.
 	UPROPERTY(BlueprintReadOnly)

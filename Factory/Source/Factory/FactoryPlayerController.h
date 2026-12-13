@@ -29,9 +29,7 @@ public:
 	
 protected:
 	
-	/** Input handlers */
-	virtual void SetupInputComponent() override;
-
+	// Input handlers 
 	void OnInputConfirm_MoveUp();
 	void OnInputConfirm_MoveDown();
 	void OnInputConfirm_MoveLeft();

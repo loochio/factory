@@ -47,13 +47,6 @@ void AFactoryPlayerController::BeginPlay()
 	}
 }
 
-
-//@CLEAN
-void AFactoryPlayerController::SetupInputComponent()
-{
-	Super::SetupInputComponent();
-}
-
 void AFactoryPlayerController::OnInputConfirm_MoveUp()
 {
 	if (APawn* MyPawn = GetPawn())
@@ -128,6 +121,7 @@ void AFactoryPlayerController::OnInputConfirm()
 
 void AFactoryPlayerController::Server_SendAction_Implementation(const FSimAction& Action)
 {
+	TRACE_BOOKMARK(TEXT("[SERVER] Sim action received: %s"), *Action.ToString());
 	TRACE_CPUPROFILER_EVENT_SCOPE(AFactoryPlayerController::Server_SendAction_Implementation);
 	UE_LOG(LogFactory, Verbose, TEXT("[Server RPC][%d] SendAction, Type=%s"), IsValid(PlayerState) ? PlayerState->GetPlayerId() : -1, *Action.ToString());
 	UFactoryNetSubsystem::Server_QueueAction(this, Action);
@@ -135,6 +129,7 @@ void AFactoryPlayerController::Server_SendAction_Implementation(const FSimAction
 
 void AFactoryPlayerController::Client_ConfirmFrame_Implementation(const FSimConfirmedFrame& Frame)
 {
+	TRACE_BOOKMARK(TEXT("[CLIENT] Sim action confirmed | Frame=%d | Actions=%d"), Frame.Timestamp, Frame.Actions.Num());
 	TRACE_CPUPROFILER_EVENT_SCOPE(AFactoryPlayerController::Client_ConfirmFrame_Implementation);
 	UE_LOG(LogFactory, Verbose, TEXT("[Client RPC][%d] Frame= %s"), IsValid(PlayerState) ? PlayerState->GetPlayerId() : -1, *Frame.ToString());
 	AFactoryGameState::Local_ConfirmFrame(this, Frame);

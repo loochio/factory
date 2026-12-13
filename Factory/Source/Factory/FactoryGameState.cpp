@@ -7,6 +7,7 @@
 #include "Factory.h"
 #include "FactoryGrid.h"
 #include "FactoryNetSubsystem.h"
+#include "FactorySettings.h"
 #include "Engine/AssetManager.h"
 #include "Net/UnrealNetwork.h"
 
@@ -19,22 +20,16 @@ AFactoryGameState& AFactoryGameState::Get(const AActor* Context)
 {
 	if (ensure(IsValid(Context)))
 	{
-		//@TODO error on cast check here
 		if (AFactoryGameState* State = Context->GetWorld()->GetGameState<AFactoryGameState>())
 		{
 			return *State;
 		}
 	}
 
+	//@TODO hitting this on startup for Client2
 	ensureMsgf(false, TEXT("Invalid game state. This game state should always exist"));
 	AFactoryGameState* State = GetMutableDefault<AFactoryGameState>();
 	return *State;
-}
-
-//@CLEAN
-void AFactoryGameState::BeginPlay()
-{
-	Super::BeginPlay();
 }
 
 void AFactoryGameState::EndPlay(EEndPlayReason::Type EndPlayReason)
@@ -49,11 +44,19 @@ void AFactoryGameState::EndPlay(EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
+void AFactoryGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(Factory::GetLifetimeReplicatedProps);
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	//@TODO example macro for flagging properties we want to replcate
+	//DOREPLIFETIME(AFactoryGameState, Server_ConfirmedTime);
+}
+
 bool AFactoryGameState::IsReadyForLocalSim() const
 {
 	return IsValid(Grid);
 }
-
 
 void AFactoryGameState::RegisterGrid(AFactoryGrid* InGrid)
 {
@@ -64,9 +67,29 @@ void AFactoryGameState::RegisterGrid(AFactoryGrid* InGrid)
 	// Local sim is ready, start Ticking
 	ensure(IsReadyForLocalSim());
 	ensure(!LocalSimTickHandle.IsValid());
+	
+	const UFactorySettings* Settings = GetDefault<UFactorySettings>();
+	check(Settings);
+	const float TickRateSetting = Settings->LocalSimTickPerSec;
+	const float TimerRate = FMath::IsNearlyZero(TickRateSetting) ? 1.f : 1.f/TickRateSetting; // avoid a div-by-0
+	
 	UWorld* World = GetWorld();
 	FTimerManager& TimerMgr = World->GetTimerManager();
-	TimerMgr.SetTimer(LocalSimTickHandle, this, &AFactoryGameState::Local_SimTick, TimePerLocalSimTick, true);
+	TimerMgr.SetTimer(LocalSimTickHandle, this, &AFactoryGameState::Local_SimTick, TimerRate, true);
+}
+
+bool AFactoryGameState::IsLocalSimUpToDate()
+{
+	if (HasAuthority())
+	{
+		//@TODO need to do some sort of buffer to account for latency
+		return false;	
+	}
+	else
+	{
+		ensure(Local_SimTime <= Local_ConfirmedServerTime);
+		return Local_SimTime == Local_ConfirmedServerTime;
+	}
 }
 
 void AFactoryGameState::Local_SimTick()
@@ -77,27 +100,17 @@ void AFactoryGameState::Local_SimTick()
 	{
 		return;
 	}
-	
-	//@CLEAN tidy up this comment block
-	// 0. Wait for new Server_ConfirmedTime. 
-	// 1. Advance Sim to Server_ConfirmedTime
-	//		[SERVER] update Server_ConfirmedTime (replicated)
-	// 2. Process Action Server confirmed Queue
-	//		[SERVER] confirm action processed
-	//		[SERVER] Send confirmed action to client
-	// 3. repeat step 2 until we have no more Relevant action queues
-	// 4. repeat step 1.
 
+	bool bServer = HasAuthority();
+	
 	// Step 1. Wait for Server Update
-	if (!IsLocalSimUpToDate())
+	if (!bServer || Local_SimTime == Local_ConfirmedServerTime)
 	{
 		// Local sim is "locked".
 		// ie the "lock" in our lockstep model.
 		// During this part, the UI/UX should display some sort of status that we are waiting for the local sim to catchup.
 		return;
 	}
-
-	ensure(HasAuthority() || Local_SimTime <= Local_ConfirmedServerTime);
 
 	// Step 2. Process Action Server confirmed Queue
 	check(IsValid(Grid));
@@ -108,7 +121,7 @@ void AFactoryGameState::Local_SimTick()
 		
 		if (Action.Timestamp == Local_SimTime)
 		{
-			//@TODO local simulation step
+			TRACE_BOOKMARK(TEXT("[Local] Sim ACTION | Time=%d"), Local_SimTime);
 			Grid->DoAction(Action);
 		}
 	}
@@ -126,18 +139,22 @@ void AFactoryGameState::Local_SimTick()
 	// Step 3. Advance the local simulation to TargetTime
 	Local_SimTime++;
 	OnLocalSimAdvance.Broadcast(Local_SimTime);
+	TRACE_BOOKMARK(TEXT("[Local] Sim TICK | Time=%d"), Local_SimTime);
 
 	UFactoryNetSubsystem::Server_ConfirmTime(this, Local_SimTime);
-}
 
-void AFactoryGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
-{
-	TRACE_CPUPROFILER_EVENT_SCOPE(Factory::GetLifetimeReplicatedProps);
-	
-	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	// Local client sim still has to catchup, get us up to date quickly.
+	if (!bServer && Local_SimTime < Local_ConfirmedServerTime)
+	{
+		Local_SimTick();
 
-	//@CLEAN
-	//DOREPLIFETIME(AFactoryGameState, Server_ConfirmedTime);
+		//@TODO this is kind of hacky. We're fast forwarding the local sim for a more responsive client experience.
+		// Without this catchup, remote clients that are behind by N frames, will continue to stay that far behind for the entire session.
+		// This results in laggy client input response times.
+		//
+		//@TODO long term solutions will need to consider Late Joiners, and how we sync them to an existing longer session.
+		//@TODO this likely needs a MAX_CATCHUP_COUNT to avoid big frame hitches.
+	}
 }
 
 int32 AFactoryGameState::GetLocalSimTime(AActor* Context)
@@ -149,23 +166,8 @@ int32 AFactoryGameState::GetLocalSimTime(AActor* Context)
 	return 0;
 }
 
-bool AFactoryGameState::IsLocalSimUpToDate()
-{
-	if (HasAuthority())
-	{
-		//@TODO need to do some sort of buffer to account for latency
-		return true;	
-	}
-	else
-	{
-		return Local_SimTime < Local_ConfirmedServerTime;
-	}
-}
-
 void AFactoryGameState::Local_ConfirmFrame(const AActor* Context, const FSimConfirmedFrame& InFrame)
 {
-	TRACE_CPUPROFILER_EVENT_SCOPE(Factory::Local_ConfirmFrame);
-	
 	AFactoryGameState& State = Get(Context);
 	int32 NewTime = InFrame.Timestamp;
 	if (ensure(State.Local_ConfirmedServerTime < NewTime))

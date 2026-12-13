@@ -9,7 +9,8 @@
 			"Type": "Runtime",
 			"LoadingPhase": "Default",
 			"AdditionalDependencies": [
-				"Engine"
+				"Engine",
+				"DeveloperSettings"
 			]
 		}
 	],
@@ -216,6 +217,5 @@
 			"Name": "IKRig",
 			"Enabled": false
 		}
-	],
+	]
 }
-
