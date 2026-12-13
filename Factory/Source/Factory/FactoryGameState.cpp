@@ -71,6 +71,8 @@ void AFactoryGameState::RegisterGrid(AFactoryGrid* InGrid)
 
 void AFactoryGameState::Local_SimTick()
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(Factory::Local_SimTick); 
+	
 	if (!ensure(IsReadyForLocalSim()))
 	{
 		return;
@@ -130,6 +132,8 @@ void AFactoryGameState::Local_SimTick()
 
 void AFactoryGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(Factory::GetLifetimeReplicatedProps);
+	
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
 	//@CLEAN
@@ -160,6 +164,8 @@ bool AFactoryGameState::IsLocalSimUpToDate()
 
 void AFactoryGameState::Local_ConfirmFrame(const AActor* Context, const FSimConfirmedFrame& InFrame)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(Factory::Local_ConfirmFrame);
+	
 	AFactoryGameState& State = Get(Context);
 	int32 NewTime = InFrame.Timestamp;
 	if (ensure(State.Local_ConfirmedServerTime < NewTime))

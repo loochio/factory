@@ -96,6 +96,8 @@ void AFactoryPlayerController::OnInputConfirm_MoveRight()
 
 void AFactoryPlayerController::OnInputConfirm()
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(AFactoryPlayerController::OnInputConfirm);
+	
 	FHitResult Hit;
 	bool bHitSuccessful = GetHitResultUnderCursor(ECC_Visibility, true, Hit);
 
@@ -126,12 +128,14 @@ void AFactoryPlayerController::OnInputConfirm()
 
 void AFactoryPlayerController::Server_SendAction_Implementation(const FSimAction& Action)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(AFactoryPlayerController::Server_SendAction_Implementation);
 	UE_LOG(LogFactory, Verbose, TEXT("[Server RPC][%d] SendAction, Type=%s"), IsValid(PlayerState) ? PlayerState->GetPlayerId() : -1, *Action.ToString());
 	UFactoryNetSubsystem::Server_QueueAction(this, Action);
 }
 
 void AFactoryPlayerController::Client_ConfirmFrame_Implementation(const FSimConfirmedFrame& Frame)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(AFactoryPlayerController::Client_ConfirmFrame_Implementation);
 	UE_LOG(LogFactory, Verbose, TEXT("[Client RPC][%d] Frame= %s"), IsValid(PlayerState) ? PlayerState->GetPlayerId() : -1, *Frame.ToString());
 	AFactoryGameState::Local_ConfirmFrame(this, Frame);
 }
