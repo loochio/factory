@@ -20,47 +20,81 @@ AFactoryPlayerController::AFactoryPlayerController()
 	DefaultMouseCursor = EMouseCursor::Default;
 }
 
-void AFactoryPlayerController::SetupInputComponent()
+void AFactoryPlayerController::BeginPlay()
 {
-	// set up gameplay key bindings
-	Super::SetupInputComponent();
+	Super::BeginPlay();
 
-	// Only set up input on local player controllers
-	if (IsLocalPlayerController())
+	// Add Input Mapping Context
+	if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 	{
-		// Add Input Mapping Context
-		if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
-		{
-			Subsystem->AddMappingContext(DefaultMappingContext, 0);
-		}
+		Subsystem->AddMappingContext(DefaultMappingContext, 0);
+	}
 
-		// Set up action bindings
-		if (UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(InputComponent))
-		{
-			// Setup mouse input events
-			EnhancedInputComponent->BindAction(SetDestinationClickAction, ETriggerEvent::Started, this, &AFactoryPlayerController::OnInputStarted);
-			EnhancedInputComponent->BindAction(SetDestinationClickAction, ETriggerEvent::Triggered, this, &AFactoryPlayerController::OnSetDestinationTriggered);
-			EnhancedInputComponent->BindAction(SetDestinationClickAction, ETriggerEvent::Completed, this, &AFactoryPlayerController::OnSetDestinationReleased);
-			EnhancedInputComponent->BindAction(SetDestinationClickAction, ETriggerEvent::Canceled, this, &AFactoryPlayerController::OnSetDestinationReleased);
-		}
-		else
-		{
-			UE_LOG(LogFactory, Error, TEXT("'%s' Failed to find an Enhanced Input Component! This template is built to use the Enhanced Input system. If you intend to use the legacy system, then you will need to update this C++ file."), *GetNameSafe(this));
-		}
+	// Set up action bindings
+	if (UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(InputComponent))
+	{
+		// Setup mouse input events
+		EnhancedInputComponent->BindAction(SelectAction, ETriggerEvent::Completed, this, &AFactoryPlayerController::OnInputConfirm);
+		EnhancedInputComponent->BindAction(SelectAction, ETriggerEvent::Canceled, this, &AFactoryPlayerController::OnInputConfirm);
+		EnhancedInputComponent->BindAction(MoveAction_Up, ETriggerEvent::Completed, this, &AFactoryPlayerController::OnInputConfirm_MoveUp);
+		EnhancedInputComponent->BindAction(MoveAction_Down, ETriggerEvent::Completed, this, &AFactoryPlayerController::OnInputConfirm_MoveDown);
+		EnhancedInputComponent->BindAction(MoveAction_Left, ETriggerEvent::Completed, this, &AFactoryPlayerController::OnInputConfirm_MoveLeft);
+		EnhancedInputComponent->BindAction(MoveAction_Right, ETriggerEvent::Completed, this, &AFactoryPlayerController::OnInputConfirm_MoveRight);
+	}
+	else
+	{
+		UE_LOG(LogFactory, Error, TEXT("'%s' Failed to find an Enhanced Input Component! This template is built to use the Enhanced Input system. If you intend to use the legacy system, then you will need to update this C++ file."), *GetNameSafe(this));
 	}
 }
 
-void AFactoryPlayerController::OnInputStarted()
+
+//@CLEAN
+void AFactoryPlayerController::SetupInputComponent()
 {
-	StopMovement();
+	Super::SetupInputComponent();
 }
 
-void AFactoryPlayerController::OnSetDestinationTriggered()
+void AFactoryPlayerController::OnInputConfirm_MoveUp()
 {
-	//@TODO @CLEAN do we need this?
+	if (APawn* MyPawn = GetPawn())
+	{
+		const FVector Direction = MyPawn->GetActorForwardVector();
+		FVector Location = MyPawn->GetActorLocation() + (Direction * MoveSpeed);
+		MyPawn->SetActorLocation(Location);
+	}
 }
 
-void AFactoryPlayerController::OnSetDestinationReleased()
+void AFactoryPlayerController::OnInputConfirm_MoveDown()
+{
+	if (APawn* MyPawn = GetPawn())
+	{
+		const FVector Direction = MyPawn->GetActorForwardVector();
+		FVector Location = MyPawn->GetActorLocation() + (Direction * -MoveSpeed);
+		MyPawn->SetActorLocation(Location);
+	}
+}
+
+void AFactoryPlayerController::OnInputConfirm_MoveLeft()
+{
+	if (APawn* MyPawn = GetPawn())
+	{
+		const FVector Direction = MyPawn->GetActorRightVector();
+		FVector Location = MyPawn->GetActorLocation() + (Direction * -MoveSpeed);
+		MyPawn->SetActorLocation(Location);
+	}
+}
+
+void AFactoryPlayerController::OnInputConfirm_MoveRight()
+{
+	if (APawn* MyPawn = GetPawn())
+	{
+		const FVector Direction = MyPawn->GetActorRightVector();
+		FVector Location = MyPawn->GetActorLocation() + (Direction * MoveSpeed);
+		MyPawn->SetActorLocation(Location);
+	}	
+}
+
+void AFactoryPlayerController::OnInputConfirm()
 {
 	FHitResult Hit;
 	bool bHitSuccessful = GetHitResultUnderCursor(ECC_Visibility, true, Hit);
@@ -79,12 +113,10 @@ void AFactoryPlayerController::OnSetDestinationReleased()
 	
 	if (IsValid(Cell))
 	{
-		//@TODO we'll see how much of this action complexity we want to expose to this player controller.
-		// seems messy to make them query for a local sim time here.
 		FSimAction Action;
 		Action.PlayerIndex = PlayerState->GetPlayerId();
 		ensure(Action.PlayerIndex != INDEX_NONE);
-		Action.LocalTimestamp = AFactoryGameState::GetLocalSimTime(this); 
+		Action.Timestamp = AFactoryGameState::GetLocalSimTime(this); 
 		Action.Type = ESimActionType::Ping;
 		Action.GridRow = Cell->GetRow();
 		Action.GridColumn = Cell->GetColumn();
@@ -94,13 +126,12 @@ void AFactoryPlayerController::OnSetDestinationReleased()
 
 void AFactoryPlayerController::Server_SendAction_Implementation(const FSimAction& Action)
 {
-	UE_LOG(LogFactory, Log, TEXT("[Server RPC][%d] SendAction, Type=%s"), PlayerState->GetPlayerId(), *Action.ToString());
+	UE_LOG(LogFactory, Verbose, TEXT("[Server RPC][%d] SendAction, Type=%s"), IsValid(PlayerState) ? PlayerState->GetPlayerId() : -1, *Action.ToString());
 	UFactoryNetSubsystem::Server_QueueAction(this, Action);
-	AFactoryGameState::Local_QueueAction(this, Action);
 }
 
-void AFactoryPlayerController::Client_ConfirmAction_Implementation(const FSimAction& Action)
+void AFactoryPlayerController::Client_ConfirmFrame_Implementation(const FSimConfirmedFrame& Frame)
 {
-	UE_LOG(LogFactory, Log, TEXT("[Client RPC][%d] ReceiveAction %s"), PlayerState->GetPlayerId(), *Action.ToString());
-	AFactoryGameState::Local_QueueAction(this, Action);
+	UE_LOG(LogFactory, Verbose, TEXT("[Client RPC][%d] Frame= %s"), IsValid(PlayerState) ? PlayerState->GetPlayerId() : -1, *Frame.ToString());
+	AFactoryGameState::Local_ConfirmFrame(this, Frame);
 }

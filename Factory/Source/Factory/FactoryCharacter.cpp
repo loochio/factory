@@ -2,21 +2,18 @@
 
 #include "FactoryCharacter.h"
 
-#include "FactoryGameMode.h"
-#include "FactoryNetSubsystem.h"
-#include "UObject/ConstructorHelpers.h"
 #include "Camera/CameraComponent.h"
-#include "Components/DecalComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
-#include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
-#include "Materials/Material.h"
-#include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 
 AFactoryCharacter::AFactoryCharacter()
 {
+	// Activate ticking in order to update the cursor every frame.
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
+	
 	// Set size for player capsule
 	GetCapsuleComponent()->InitCapsuleSize(42.f, 96.0f);
 
@@ -26,14 +23,14 @@ AFactoryCharacter::AFactoryCharacter()
 	bUseControllerRotationRoll = false;
 
 	// Configure character movement
-	GetCharacterMovement()->bOrientRotationToMovement = true;
-	GetCharacterMovement()->RotationRate = FRotator(0.f, 640.f, 0.f);
-	GetCharacterMovement()->bConstrainToPlane = true;
-	GetCharacterMovement()->bSnapToPlaneAtStart = true;
+	UCharacterMovementComponent* CMC = GetCharacterMovement();
+	CMC->bOrientRotationToMovement = true;
+	CMC->RotationRate = FRotator(0.f, 640.f, 0.f);
+	CMC->bConstrainToPlane = true;
+	CMC->bSnapToPlaneAtStart = true;
 
 	// Create the camera boom component
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
-
 	CameraBoom->SetupAttachment(RootComponent);
 	CameraBoom->SetUsingAbsoluteRotation(true);
 	CameraBoom->TargetArmLength = 800.f;
@@ -42,30 +39,6 @@ AFactoryCharacter::AFactoryCharacter()
 
 	// Create the camera component
 	TopDownCameraComponent = CreateDefaultSubobject<UCameraComponent>(TEXT("TopDownCamera"));
-
 	TopDownCameraComponent->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
 	TopDownCameraComponent->bUsePawnControlRotation = false;
-
-	// Activate ticking in order to update the cursor every frame.
-	PrimaryActorTick.bCanEverTick = true;
-	PrimaryActorTick.bStartWithTickEnabled = true;
-}
-
-void AFactoryCharacter::BeginPlay()
-{
-	Super::BeginPlay();
-
-	//@CLEAN
-	//@TODO normally, we would pull this from account info from a connecting account.
-	// For this prototype setup, we're just static allocing and incrementing this value for simplicity.
-	//static int32 ASSIGNING_ID = 0;
-	//AccountDetails.ID = ++ASSIGNING_ID;
-	//UFactoryNetSubsystem::Connect(*this);
-}
-
-void AFactoryCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
-{
-	//@CLEAN
-	//UFactoryNetSubsystem::Disconnect(*this);
-	Super::EndPlay(EndPlayReason);
 }

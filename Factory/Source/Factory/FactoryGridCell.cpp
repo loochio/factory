@@ -11,7 +11,10 @@ void AFactoryGridCell::Initialize(AFactoryGrid* Grid, const FFactoryCellParams& 
 	ensure(!IsValid(ParentGrid));
 	ensure(IsValid(Grid));
 	ParentGrid = Grid;
-	CellParams = InParams; 
+	CellParams = InParams;
+
+	//@TODO use an initialized enum flag
+	// assert/check it down in SetCellState
 }
 
 void AFactoryGridCell::SetCellState(EFactoryCellState InState)
@@ -21,9 +24,7 @@ void AFactoryGridCell::SetCellState(EFactoryCellState InState)
 		return;
 	}
 	
-	//@TODO this logging can be improved
-	// with AFactoryGridCell::ToString()
-	// and ToString(EFactoryCellState) utils
+	//@OPTIMIZE this logging can be improved with AFactoryGridCell::ToString() and ToString(EFactoryCellState) utils
 	UE_LOG(LogFactory, Log, TEXT("Updating Cell[%d,%d] from %d to %d"), GetColumn(), GetRow(), State, InState)
 	State = InState;
 

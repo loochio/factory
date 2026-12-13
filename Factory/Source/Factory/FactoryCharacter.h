@@ -9,20 +9,6 @@
 class UCameraComponent;
 class USpringArmComponent;
 
-//@TODO move this over to a general header
-USTRUCT()
-struct FFactoryAccountDetails
-{
-	GENERATED_BODY();
-	
-	// Globally unique account ID.
-	//@TODO pull this from Steam/EGS account info
-	int32 ID;
-	
-	UPROPERTY(EditAnywhere)
-	FString Username = "Default Player";
-};
-
 /**
  *  A controllable top-down perspective character
  */
@@ -35,11 +21,6 @@ public:
 
 	AFactoryCharacter();
 
-	virtual void BeginPlay() override;
-	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
-
-	const FFactoryAccountDetails& GetAccountDetails() const { return AccountDetails; } 
-	
 	/** Returns the camera component **/
 	UCameraComponent* GetTopDownCameraComponent() const { return TopDownCameraComponent.Get(); }
 
@@ -48,16 +29,11 @@ public:
 
 protected:
 
-	UPROPERTY(EditAnywhere);
-	FFactoryAccountDetails AccountDetails;
-	
 	// Top down camera
-	//@CLEAN template-gen code
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UCameraComponent> TopDownCameraComponent;
 
 	// Camera boom positioning the camera above the character
-	//@CLEAN template-gen code
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<USpringArmComponent> CameraBoom;
 };

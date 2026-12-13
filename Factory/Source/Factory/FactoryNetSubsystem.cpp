@@ -23,7 +23,7 @@ UFactoryNetSubsystem* UFactoryNetSubsystem::Get(const UObject* Context)
 	return World->GetGameInstance()->GetSubsystem<UFactoryNetSubsystem>();
 }
 
-bool UFactoryNetSubsystem::IsValidContext(const AActor* Context)
+bool UFactoryNetSubsystem::IsValidAuthority(const AActor* Context)
 {
 	if (!IsValid(Context))
 	{
@@ -40,7 +40,7 @@ bool UFactoryNetSubsystem::IsValidContext(const AActor* Context)
 
 void UFactoryNetSubsystem::Server_QueueAction(const AActor* Context, const FSimAction& InAction)
 {
-	if (!IsValidContext(Context))
+	if (!IsValidAuthority(Context))
 	{
 		return;
 	}
@@ -50,14 +50,14 @@ void UFactoryNetSubsystem::Server_QueueAction(const AActor* Context, const FSimA
 		System->ServerActionQueue.Add(InAction);
 		System->ServerActionQueue.Sort([](const FSimAction& A, const FSimAction& B)
 		{
-			return A.LocalTimestamp < B.LocalTimestamp;
+			return A.Timestamp < B.Timestamp;
 		});
 	}
 }
 
 void UFactoryNetSubsystem::Server_ConfirmTime(const AActor* Context, int32 Time)
 {
-	if (!IsValidContext(Context))
+	if (!IsValidAuthority(Context))
 	{
 		return;
 	}
@@ -68,37 +68,22 @@ void UFactoryNetSubsystem::Server_ConfirmTime(const AActor* Context, int32 Time)
 	{
 		return;
 	}
-	
-	TArray<FSimAction> PendingActions;
-	PendingActions.Reserve(System->ServerActionQueue.Num());
-	
-	for (const FSimAction& Action : System->ServerActionQueue)
-	{
-		//@TODO this needs to account for our RTT BUFFER window (~200ms)
-		//@CLEAN
-		//ensure(Action.LocalTimestamp >= Time);
-		if (Action.LocalTimestamp <= Time)
-		{
-			PendingActions.Add(Action);		
-		}
-	}
 
-	if (!PendingActions.IsEmpty())
+	FSimConfirmedFrame Frame;
+	Frame.Timestamp = Time;
+
+	for (FSimAction& Action : System->ServerActionQueue)
 	{
-		UWorld* World = Context->GetWorld();
-		for (TActorIterator<AFactoryPlayerController> It(World); It; ++It)
-		{
-			AFactoryPlayerController* PC = *It;
-			for (const FSimAction& Action : PendingActions)
-			{
-				PC->Client_ConfirmAction(Action);
-			}
-		}	
+		Action.Timestamp = Time;
+		Frame.Actions.Add(Action);
 	}
-	
-	for (const FSimAction& Action : PendingActions)
+	System->ServerActionQueue.Empty();
+
+	//@OPTIMIZE we can cache this AFactoryPlayerController somewhere instead of doing this each frame 
+	UWorld* World = Context->GetWorld();
+	for (TActorIterator<AFactoryPlayerController> It(World); It; ++It)
 	{
-		int32 Count = System->ServerActionQueue.Remove(Action);
-		ensure(Count == 1);
-	}
+		AFactoryPlayerController* PC = *It;
+		PC->Client_ConfirmFrame(Frame);
+	}	
 }

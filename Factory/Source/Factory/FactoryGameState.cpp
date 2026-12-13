@@ -19,8 +19,11 @@ AFactoryGameState& AFactoryGameState::Get(const AActor* Context)
 {
 	if (ensure(IsValid(Context)))
 	{
-		AFactoryGameState* State = Context->GetWorld()->GetGameStateChecked<AFactoryGameState>();
-		return *State;
+		//@TODO error on cast check here
+		if (AFactoryGameState* State = Context->GetWorld()->GetGameState<AFactoryGameState>())
+		{
+			return *State;
+		}
 	}
 
 	ensureMsgf(false, TEXT("Invalid game state. This game state should always exist"));
@@ -28,28 +31,10 @@ AFactoryGameState& AFactoryGameState::Get(const AActor* Context)
 	return *State;
 }
 
+//@CLEAN
 void AFactoryGameState::BeginPlay()
 {
 	Super::BeginPlay();
-
-	UWorld* World = GetWorld();
-
-	FTimerManager& TimerMgr = World->GetTimerManager();
-	TimerMgr.SetTimer(LocalSimTickHandle, this, &AFactoryGameState::Local_SimTick, TimePerLocalSimTick, true);
-
-	// Grid Spwning Spawn if already loaded
-	//@TODO move this somewhere else, where its not tangled with the network sim logic
-	if (UClass* LoadedClass = GridClass.Get())
-	{
-		SpawnGrid();
-	}
-	else
-	{
-		// async load our class and spawn when ready
-		auto PendingLoad = UAssetManager::GetStreamableManager().RequestAsyncLoad(
-			{ GridClass.ToSoftObjectPath() },
-			FStreamableDelegate::CreateUObject(this, &AFactoryGameState::SpawnGrid));
-	}
 }
 
 void AFactoryGameState::EndPlay(EEndPlayReason::Type EndPlayReason)
@@ -64,8 +49,34 @@ void AFactoryGameState::EndPlay(EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
+bool AFactoryGameState::IsReadyForLocalSim() const
+{
+	return IsValid(Grid);
+}
+
+
+void AFactoryGameState::RegisterGrid(AFactoryGrid* InGrid)
+{
+	ensure(!IsValid(Grid));
+	ensure(IsValid(InGrid));
+	Grid = InGrid;
+
+	// Local sim is ready, start Ticking
+	ensure(IsReadyForLocalSim());
+	ensure(!LocalSimTickHandle.IsValid());
+	UWorld* World = GetWorld();
+	FTimerManager& TimerMgr = World->GetTimerManager();
+	TimerMgr.SetTimer(LocalSimTickHandle, this, &AFactoryGameState::Local_SimTick, TimePerLocalSimTick, true);
+}
+
 void AFactoryGameState::Local_SimTick()
 {
+	if (!ensure(IsReadyForLocalSim()))
+	{
+		return;
+	}
+	
+	//@CLEAN tidy up this comment block
 	// 0. Wait for new Server_ConfirmedTime. 
 	// 1. Advance Sim to Server_ConfirmedTime
 	//		[SERVER] update Server_ConfirmedTime (replicated)
@@ -75,7 +86,7 @@ void AFactoryGameState::Local_SimTick()
 	// 3. repeat step 2 until we have no more Relevant action queues
 	// 4. repeat step 1.
 
-	// Step 0. Wait for Server Update
+	// Step 1. Wait for Server Update
 	if (!IsLocalSimUpToDate())
 	{
 		// Local sim is "locked".
@@ -84,18 +95,18 @@ void AFactoryGameState::Local_SimTick()
 		return;
 	}
 
-	ensure(HasAuthority() || Local_SimTime <= Server_ConfirmedTime);
+	ensure(HasAuthority() || Local_SimTime <= Local_ConfirmedServerTime);
 
 	// Step 2. Process Action Server confirmed Queue
+	check(IsValid(Grid));
 	for (const FSimAction& Action : ConfirmedActionQueue)
 	{
 		// late action detected, we can't process this anymore
-		ensure(Action.LocalTimestamp >= Local_SimTime);
+		ensure(Action.Timestamp >= Local_SimTime);
 		
-		if (Action.LocalTimestamp == Local_SimTime)
+		if (Action.Timestamp == Local_SimTime)
 		{
-			check(IsValid(Grid));
-			ensure(Action.LocalTimestamp == Local_SimTime);
+			//@TODO local simulation step
 			Grid->DoAction(Action);
 		}
 	}
@@ -104,46 +115,25 @@ void AFactoryGameState::Local_SimTick()
 	for (int32 idx = ConfirmedActionQueue.Num()-1; idx >= 0; --idx)
 	{
 		const FSimAction& Action = ConfirmedActionQueue[idx];
-		if (Action.LocalTimestamp <= Local_SimTime)
+		if (Action.Timestamp <= Local_SimTime)
 		{
 			ConfirmedActionQueue.RemoveAt(idx);
 		}
 	}
 
-	// Step 1. Advance the local simulation to TargetTime
+	// Step 3. Advance the local simulation to TargetTime
 	Local_SimTime++;
 	OnLocalSimAdvance.Broadcast(Local_SimTime);
 
-	if (HasAuthority())
-	{
-		//@TODO might move this replicated state all to one place for UFactoryNetSubsystem to operate on
-		Server_ConfirmedTime = Local_SimTime;
-
-		UFactoryNetSubsystem::Server_ConfirmTime(this, Server_ConfirmedTime);
-	}
-}
-
-void AFactoryGameState::SpawnGrid()
-{
-	UClass* GridClassLoaded = GridClass.Get();
-	
-	if (!ensureMsgf(IsValid(GridClassLoaded), TEXT("[%hs] Failed to spawn GRID, class was not loaded yet, %s"), __func__, *GetNameSafe(this)))
-	{
-		return;
-	}
-
-	ensure(!IsValid(Grid));
-	FActorSpawnParameters Params;
-	Params.Owner = this;
-	Grid = GetWorld()->SpawnActor<AFactoryGrid>(GridClassLoaded, GridSpawnLocation, FRotator::ZeroRotator, Params);
-	ensure(IsValid(Grid));
+	UFactoryNetSubsystem::Server_ConfirmTime(this, Local_SimTime);
 }
 
 void AFactoryGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
-	DOREPLIFETIME(AFactoryGameState, Server_ConfirmedTime);
+	//@CLEAN
+	//DOREPLIFETIME(AFactoryGameState, Server_ConfirmedTime);
 }
 
 int32 AFactoryGameState::GetLocalSimTime(AActor* Context)
@@ -164,27 +154,22 @@ bool AFactoryGameState::IsLocalSimUpToDate()
 	}
 	else
 	{
-		return Local_SimTime < Server_ConfirmedTime;
+		return Local_SimTime < Local_ConfirmedServerTime;
 	}
 }
 
-void AFactoryGameState::Local_QueueAction(const AActor* Context, const FSimAction& InAction)
+void AFactoryGameState::Local_ConfirmFrame(const AActor* Context, const FSimConfirmedFrame& InFrame)
 {
-	Get(Context).Local_QueueAction(InAction);
+	AFactoryGameState& State = Get(Context);
+	int32 NewTime = InFrame.Timestamp;
+	if (ensure(State.Local_ConfirmedServerTime < NewTime))
+	{
+		State.Local_ConfirmedServerTime = NewTime;
+		for (const FSimAction& Action : InFrame.Actions)
+		{
+			ensure(Action.Timestamp == NewTime);
+			ensure(Action.Timestamp == State.Local_ConfirmedServerTime); // kinda silly and redundant but I want to be thorough
+			State.ConfirmedActionQueue.Add(Action);
+		}
+	}
 }
-
-void AFactoryGameState::Local_QueueAction(const FSimAction& InAction)
-{
-	//@TODO does this local queue need sorting?
-	ConfirmedActionQueue.Add(InAction);
-}
-
-//@CLEAN
-//void AFactoryGameState::Local_ConfirmAction(const FSimAction& InAction)
-//{
-//	check(IsValid(Grid));
-//	ensure(InAction.LocalTimestamp == Local_SimTime);
-//	Grid->DoAction(InAction);
-//
-//	UFactoryNetSubsystem::Server_ConfirmAction(this, InAction);
-//}

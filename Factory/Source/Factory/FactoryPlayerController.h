@@ -10,6 +10,7 @@ class UInputMappingContext;
 class UInputAction;
 
 struct FSimAction;
+struct FSimConfirmedFrame;
 
 /**
  *  Player controller for a top-down perspective game.
@@ -24,13 +25,19 @@ public:
 
 	AFactoryPlayerController();
 
+	virtual void BeginPlay() override;
+	
 protected:
 	
 	/** Input handlers */
 	virtual void SetupInputComponent() override;
-	void OnInputStarted();
-	void OnSetDestinationTriggered();
-	void OnSetDestinationReleased();
+
+	void OnInputConfirm_MoveUp();
+	void OnInputConfirm_MoveDown();
+	void OnInputConfirm_MoveLeft();
+	void OnInputConfirm_MoveRight();
+	
+	void OnInputConfirm();
 
 public:
 
@@ -41,19 +48,37 @@ public:
 
 	// [Server->Client RPC] receive a server confirmed action
 	UFUNCTION(Client, Reliable)
-	void Client_ConfirmAction(const FSimAction& Action);
-	void Client_ConfirmAction_Implementation(const FSimAction& Action);
+	void Client_ConfirmFrame(const FSimConfirmedFrame& Frame);
+	void Client_ConfirmFrame_Implementation(const FSimConfirmedFrame& Frame);
 
 protected:
 
-	// MappingContext
+	// Input MappingContext
 	UPROPERTY(EditAnywhere, Category="Input")
 	TObjectPtr<UInputMappingContext> DefaultMappingContext;
 
-	//@CLEAN
-	// Jump Input Action
+	// Primary input action
 	UPROPERTY(EditAnywhere, Category="Input")
-	TObjectPtr<UInputAction> SetDestinationClickAction;
+	TObjectPtr<UInputAction> SelectAction;
+
+	// Move input action
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> MoveAction_Up;
+
+	// Move input action
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> MoveAction_Down;
+
+	// Move input action
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> MoveAction_Right;
+
+	// Move input action
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> MoveAction_Left;
+
+	UPROPERTY(EditAnywhere, Category="Input")
+	float MoveSpeed = 10.f;
 };
 
 

@@ -22,7 +22,7 @@ public:
 	
 	virtual void BeginPlay() override;
 
-	void SpawnCells();
+	void Initialize();
 	
 	AFactoryGridCell* GetCell(int32 Row, int32 Column);
 	

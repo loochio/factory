@@ -45,7 +45,7 @@ void AFactoryGrid::BeginPlay()
 	// Spawn if already loaded
 	if (UClass* LoadedClass = CellClass.Get())
 	{
-		SpawnCells();
+		Initialize();
 	}
 	else
 	{
@@ -55,11 +55,11 @@ void AFactoryGrid::BeginPlay()
 
 		auto PendingLoad = UAssetManager::GetStreamableManager().RequestAsyncLoad(
 			{ CellClass.ToSoftObjectPath() },
-			FStreamableDelegate::CreateUObject(this, &AFactoryGrid::SpawnCells));
+			FStreamableDelegate::CreateUObject(this, &AFactoryGrid::Initialize));
 	}
 }
 
-void AFactoryGrid::SpawnCells()
+void AFactoryGrid::Initialize()
 {
 	UClass* CellClassLoaded = CellClass.Get();
 	
@@ -71,6 +71,7 @@ void AFactoryGrid::SpawnCells()
 	ensure(Cells.IsEmpty());
 	Cells.Reserve(InitialRows * InitialColumns);
 	FVector RootLocation = GetActorLocation();
+	UWorld* World = GetWorld();
 	
 	for (int32 row = 0; row < InitialRows; ++row)
 	{
@@ -81,7 +82,7 @@ void AFactoryGrid::SpawnCells()
 			FVector Location = RootLocation;
 			Location.X += CellPadding.X * row;
 			Location.Y += CellPadding.Y * col;
-			AFactoryGridCell* Cell = GetWorld()->SpawnActor<AFactoryGridCell>(CellClassLoaded, Location, FRotator::ZeroRotator, SpawnParams);
+			AFactoryGridCell* Cell = World->SpawnActor<AFactoryGridCell>(CellClassLoaded, Location, FRotator::ZeroRotator, SpawnParams);
 
 			if (ensureMsgf(IsValid(Cell), TEXT("Cell failed to spawn Row=%d, Col=%d"), row, col))
 			{
@@ -92,6 +93,13 @@ void AFactoryGrid::SpawnCells()
 				Cells.Add(Cell);
 			}
 		}
+	}
+
+	// Register this grid with the primary GameState once we're all ready.
+	AFactoryGameState* GS = World->GetGameState<AFactoryGameState>();
+	if (ensure(IsValid(GS)))
+	{
+		GS->RegisterGrid(this);
 	}
 }
 
