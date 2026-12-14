@@ -32,8 +32,7 @@ AFactoryGameState& AFactoryGameState::Get(const AActor* Context)
 		}
 	}
 
-	//@TODO hitting this on startup for Client2
-	ensureMsgf(false, TEXT("Invalid game state. This game state should always exist"));
+	UE_LOG(LogFactory, Error, TEXT("Invalid game state."));
 	AFactoryGameState* State = GetMutableDefault<AFactoryGameState>();
 	return *State;
 }

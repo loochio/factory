@@ -100,6 +100,18 @@ void AFactoryGrid::Initialize()
 	}
 }
 
+void AFactoryGrid::EndPlay(EEndPlayReason::Type EndPlayReason)
+{
+	for (AFactoryGridCell* Cell : Cells)
+	{
+		if (IsValid(Cell))
+		{
+			Cell->Destroy();
+		}
+	}
+	Super::EndPlay(EndPlayReason);	
+}
+
 AFactoryGridCell* AFactoryGrid::GetCell(int32 Row, int32 Column)
 {
 	int32 Index = Row * InitialColumns + Column;
