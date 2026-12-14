@@ -45,6 +45,9 @@ public:
 	int32 GetColumn() const { return CellParams.Column; };
 
 	UFUNCTION(BlueprintImplementableEvent)
+	void BP_DoPrediction(const FSimAction& InAction);
+	
+	UFUNCTION(BlueprintImplementableEvent)
 	void BP_DoAction(const FSimAction& InAction);
 	
 protected:

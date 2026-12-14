@@ -11,7 +11,6 @@
 #include "Factory.h"
 #include "FactoryGameState.h"
 #include "FactoryGridCell.h"
-#include "FactoryNetSubsystem.h"
 #include "GameFramework/PlayerState.h"
 
 AFactoryPlayerController::AFactoryPlayerController()
@@ -116,6 +115,8 @@ void AFactoryPlayerController::OnInputConfirm()
 		Action.Type = ESimActionType::Ping;
 		Action.GridRow = Cell->GetRow();
 		Action.GridColumn = Cell->GetColumn();
+
+		Cell->BP_DoPrediction(Action);
 		Server_SendAction(Action);
 	}
 }

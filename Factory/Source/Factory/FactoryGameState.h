@@ -93,7 +93,6 @@ public:
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	
-	static bool IsValidAuthority(const AActor* Context);
 	bool IsReadyForLocalSim() const;
 	void RegisterGrid(AFactoryGrid* InGrid);
 
@@ -120,6 +119,10 @@ protected:
 	// Target sim time, confirmed by the server that the local sim should advance to
 	UPROPERTY(BlueprintReadOnly)
 	int32 Local_ConfirmedServerTime = 0;
+
+	// Example replication, server confirmed time replicated to the client
+	UPROPERTY(BlueprintReadOnly, Replicated)
+	int32 Server_ReplicatedConfirmTime = 0;
 
 	UPROPERTY(BlueprintAssignable)
 	FOnLocalSimAdvance OnLocalSimAdvance;

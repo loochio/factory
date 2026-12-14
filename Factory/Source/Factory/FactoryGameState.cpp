@@ -4,6 +4,7 @@
 #include "FactoryGameState.h"
 
 #include "EngineUtils.h"
+#include "Factory.h"
 #include "FactoryGrid.h"
 #include "FactoryPlayerController.h"
 #include "FactorySettings.h"
@@ -54,8 +55,7 @@ void AFactoryGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 	TRACE_CPUPROFILER_EVENT_SCOPE(Factory::GetLifetimeReplicatedProps);
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
-	//@TODO example macro for flagging properties we want to replcate
-	//DOREPLIFETIME(AFactoryGameState, Server_ConfirmedTime);
+	DOREPLIFETIME(AFactoryGameState, Server_ReplicatedConfirmTime);
 }
 
 bool AFactoryGameState::IsReadyForLocalSim() const
@@ -180,29 +180,20 @@ void AFactoryGameState::Local_ConfirmFrame(const AActor* Context, const FSimConf
 	}
 }
 
-bool AFactoryGameState::IsValidAuthority(const AActor* Context)
+void AFactoryGameState::Server_QueueAction(const AActor* Context, const FSimAction& InAction)
 {
 	if (!IsValid(Context))
 	{
-		return false;
+		return;
 	}
+	
+	AFactoryGameState& State = Get(Context);
 
-	if (!Context->HasAuthority())
-	{
-		return false;
-	}
-
-	return true;
-}
-
-void AFactoryGameState::Server_QueueAction(const AActor* Context, const FSimAction& InAction)
-{
-	if (!IsValidAuthority(Context))
+	if (!State.HasAuthority())
 	{
 		return;
 	}
-
-	AFactoryGameState& State = Get(Context);
+	
 	State.ServerActionQueue.Add(InAction);
 
 	//@TODO design question: how do we want to sort incoming messages
@@ -219,6 +210,9 @@ void AFactoryGameState::Server_ConfirmTime(int32 Time)
 		return;
 	}
 
+	UE_LOG(LogFactory, Verbose, TEXT("[SERVER] Confirmed Timestampe = %d"), Time);
+	ensure(Server_ReplicatedConfirmTime < Time);
+	Server_ReplicatedConfirmTime = Time;
 	FSimConfirmedFrame Frame;
 	Frame.Timestamp = Time;
 
