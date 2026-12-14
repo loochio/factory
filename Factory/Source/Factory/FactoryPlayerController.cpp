@@ -98,13 +98,14 @@ void AFactoryPlayerController::OnInputConfirm()
 	{
 		return;
 	}
-	
-	if (!IsValid(Hit.Component.Get()))
+
+	UActorComponent* HitComp = Hit.Component.Get();
+	if (!IsValid(HitComp))
 	{
 		return;
 	}
 
-	AFactoryGridCell* Cell = Cast<AFactoryGridCell>(Hit.Component.Get()->GetOwner());
+	AFactoryGridCell* Cell = Cast<AFactoryGridCell>(HitComp->GetOwner());
 	
 	if (IsValid(Cell))
 	{
@@ -124,7 +125,7 @@ void AFactoryPlayerController::Server_SendAction_Implementation(const FSimAction
 	TRACE_BOOKMARK(TEXT("[SERVER] Sim action received: %s"), *Action.ToString());
 	TRACE_CPUPROFILER_EVENT_SCOPE(AFactoryPlayerController::Server_SendAction_Implementation);
 	UE_LOG(LogFactory, Verbose, TEXT("[Server RPC][%d] SendAction, Type=%s"), IsValid(PlayerState) ? PlayerState->GetPlayerId() : -1, *Action.ToString());
-	UFactoryNetSubsystem::Server_QueueAction(this, Action);
+	AFactoryGameState::Server_QueueAction(this, Action);
 }
 
 void AFactoryPlayerController::Client_ConfirmFrame_Implementation(const FSimConfirmedFrame& Frame)

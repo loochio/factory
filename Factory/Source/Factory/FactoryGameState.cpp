@@ -4,12 +4,17 @@
 #include "FactoryGameState.h"
 
 #include "EngineUtils.h"
-#include "Factory.h"
 #include "FactoryGrid.h"
-#include "FactoryNetSubsystem.h"
+#include "FactoryPlayerController.h"
 #include "FactorySettings.h"
 #include "Engine/AssetManager.h"
 #include "Net/UnrealNetwork.h"
+
+static TAutoConsoleVariable<bool> CVarNetFastForward(
+	TEXT("Factory.Net.FastForward"),
+	true,
+	TEXT("Enables fast forwarding the local sim to catchup to the latest confirmed server time (0/1)."),
+	ECVF_Cheat);
 
 AFactoryGameState::AFactoryGameState()
 {
@@ -78,20 +83,6 @@ void AFactoryGameState::RegisterGrid(AFactoryGrid* InGrid)
 	TimerMgr.SetTimer(LocalSimTickHandle, this, &AFactoryGameState::Local_SimTick, TimerRate, true);
 }
 
-bool AFactoryGameState::IsLocalSimUpToDate()
-{
-	if (HasAuthority())
-	{
-		//@TODO need to do some sort of buffer to account for latency
-		return false;	
-	}
-	else
-	{
-		ensure(Local_SimTime <= Local_ConfirmedServerTime);
-		return Local_SimTime == Local_ConfirmedServerTime;
-	}
-}
-
 void AFactoryGameState::Local_SimTick()
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(Factory::Local_SimTick); 
@@ -104,11 +95,15 @@ void AFactoryGameState::Local_SimTick()
 	bool bServer = HasAuthority();
 	
 	// Step 1. Wait for Server Update
-	if (!bServer || Local_SimTime == Local_ConfirmedServerTime)
+	if (!bServer && Local_SimTime == Local_ConfirmedServerTime)
 	{
 		// Local sim is "locked".
 		// ie the "lock" in our lockstep model.
 		// During this part, the UI/UX should display some sort of status that we are waiting for the local sim to catchup.
+
+		//@TODO might want to broadcast a delegate here
+		// Likely that we need some frontend feedback during Lockstep
+		
 		return;
 	}
 
@@ -141,19 +136,22 @@ void AFactoryGameState::Local_SimTick()
 	OnLocalSimAdvance.Broadcast(Local_SimTime);
 	TRACE_BOOKMARK(TEXT("[Local] Sim TICK | Time=%d"), Local_SimTime);
 
-	UFactoryNetSubsystem::Server_ConfirmTime(this, Local_SimTime);
+	Server_ConfirmTime(Local_SimTime);
 
 	// Local client sim still has to catchup, get us up to date quickly.
-	if (!bServer && Local_SimTime < Local_ConfirmedServerTime)
+	if (CVarNetFastForward.GetValueOnGameThread())
 	{
-		Local_SimTick();
+		if (!bServer && Local_SimTime < Local_ConfirmedServerTime)
+		{
+			Local_SimTick();
 
-		//@TODO this is kind of hacky. We're fast forwarding the local sim for a more responsive client experience.
-		// Without this catchup, remote clients that are behind by N frames, will continue to stay that far behind for the entire session.
-		// This results in laggy client input response times.
-		//
-		//@TODO long term solutions will need to consider Late Joiners, and how we sync them to an existing longer session.
-		//@TODO this likely needs a MAX_CATCHUP_COUNT to avoid big frame hitches.
+			//@TODO this is kind of hacky. We're fast forwarding the local sim for a more responsive client experience.
+			// Without this catchup, remote clients that are behind by N frames, will continue to stay that far behind for the entire session.
+			// This results in laggy client input response times.
+			//
+			//@TODO long term solutions will need to consider Late Joiners, and how we sync them to an existing longer session.
+			//@TODO this likely needs a MAX_CATCHUP_COUNT to avoid big frame hitches.
+		}
 	}
 }
 
@@ -181,3 +179,62 @@ void AFactoryGameState::Local_ConfirmFrame(const AActor* Context, const FSimConf
 		}
 	}
 }
+
+bool AFactoryGameState::IsValidAuthority(const AActor* Context)
+{
+	if (!IsValid(Context))
+	{
+		return false;
+	}
+
+	if (!Context->HasAuthority())
+	{
+		return false;
+	}
+
+	return true;
+}
+
+void AFactoryGameState::Server_QueueAction(const AActor* Context, const FSimAction& InAction)
+{
+	if (!IsValidAuthority(Context))
+	{
+		return;
+	}
+
+	AFactoryGameState& State = Get(Context);
+	State.ServerActionQueue.Add(InAction);
+
+	//@TODO design question: how do we want to sort incoming messages
+	State.ServerActionQueue.Sort([](const FSimAction& A, const FSimAction& B)
+	{
+		return A.Timestamp < B.Timestamp;
+	});
+}
+
+void AFactoryGameState::Server_ConfirmTime(int32 Time)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	FSimConfirmedFrame Frame;
+	Frame.Timestamp = Time;
+
+	for (FSimAction& Action : ServerActionQueue)
+	{
+		Action.Timestamp = Time;
+		Frame.Actions.Add(Action);
+	}
+	ServerActionQueue.Empty();
+
+	//@OPTIMIZE we can cache this AFactoryPlayerController somewhere instead of doing this each frame 
+	UWorld* World = GetWorld();
+	for (TActorIterator<AFactoryPlayerController> It(World); It; ++It)
+	{
+		AFactoryPlayerController* PC = *It;
+		PC->Client_ConfirmFrame(Frame);
+	}	
+}
+
