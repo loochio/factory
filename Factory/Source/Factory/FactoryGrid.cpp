@@ -43,16 +43,13 @@ void AFactoryGrid::BeginPlay()
 	Super::BeginPlay();
 
 	// Spawn if already loaded
-	if (UClass* LoadedClass = CellClass.Get())
+	if (CellClass.IsValid())
 	{
 		Initialize();
 	}
 	else
 	{
 		// async load our class and spawn when ready
-		TArray<FSoftObjectPath> Paths;
-		Paths.Add(CellClass.ToSoftObjectPath());
-
 		auto PendingLoad = UAssetManager::GetStreamableManager().RequestAsyncLoad(
 			{ CellClass.ToSoftObjectPath() },
 			FStreamableDelegate::CreateUObject(this, &AFactoryGrid::Initialize));
