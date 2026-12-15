@@ -27,12 +27,6 @@ public class Factory : ModuleRules
 
 		PublicIncludePaths.AddRange(new string[] {
 			"Factory",
-			"Factory/Variant_Strategy",
-			"Factory/Variant_Strategy/UI",
-			"Factory/Variant_TwinStick",
-			"Factory/Variant_TwinStick/AI",
-			"Factory/Variant_TwinStick/Gameplay",
-			"Factory/Variant_TwinStick/UI"
 		});
 
 		// Uncomment if you are using Slate UI

@@ -24,10 +24,18 @@ public:
 	virtual void EndPlay(EEndPlayReason::Type EndPlayReason) override;
 
 	void Initialize();
-	
+
+	UFUNCTION(BlueprintCallable, Category="Factory|Grid")
 	AFactoryGridCell* GetCell(int32 Row, int32 Column);
+
+	int32 GetSimTime() const { return GridSimTime; }
 	
 	void DoAction(const FSimAction& InAction);
+
+	void DoStep(int32 NewSimTime);
+
+	UFUNCTION(BlueprintImplementableEvent, Category="Factory|Grid")
+	void BP_DoStep(int32 NewSimTime);
 	
 protected:
 
@@ -43,6 +51,10 @@ protected:
 	UPROPERTY(EditAnywhere)
 	TSoftClassPtr<AFactoryGridCell> CellClass = nullptr;
 
-	UPROPERTY()
-	TArray<AFactoryGridCell*> Cells; 
+	UPROPERTY(BlueprintReadOnly)
+	TArray<AFactoryGridCell*> Cells;
+
+	// cached local sim time for validation
+	UPROPERTY(BlueprintReadOnly)
+	int32 GridSimTime = INDEX_NONE;
 };

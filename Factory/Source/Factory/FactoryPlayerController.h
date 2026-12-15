@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "FactoryTypes.h"
 #include "GameFramework/PlayerController.h"
 #include "FactoryPlayerController.generated.h"
 
@@ -77,6 +78,9 @@ protected:
 
 	UPROPERTY(EditAnywhere, Category="Input")
 	float MoveSpeed = 10.f;
+
+	UPROPERTY(BlueprintReadWrite)
+	ESimActionType CurrentAction = ESimActionType::Ping;
 };
 
 

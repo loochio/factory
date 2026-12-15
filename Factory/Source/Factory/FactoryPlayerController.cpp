@@ -11,6 +11,7 @@
 #include "Factory.h"
 #include "FactoryGameState.h"
 #include "FactoryGridCell.h"
+#include "FactoryTypes.h"
 #include "GameFramework/PlayerState.h"
 
 AFactoryPlayerController::AFactoryPlayerController()
@@ -112,7 +113,7 @@ void AFactoryPlayerController::OnInputConfirm()
 		Action.PlayerIndex = PlayerState->GetPlayerId();
 		ensure(Action.PlayerIndex != INDEX_NONE);
 		Action.Timestamp = AFactoryGameState::GetLocalSimTime(this); 
-		Action.Type = ESimActionType::Ping;
+		Action.Type = CurrentAction;
 		Action.GridRow = Cell->GetRow();
 		Action.GridColumn = Cell->GetColumn();
 

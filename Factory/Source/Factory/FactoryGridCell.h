@@ -44,11 +44,20 @@ public:
 	UFUNCTION(BlueprintPure)
 	int32 GetColumn() const { return CellParams.Column; };
 
+	UFUNCTION(BlueprintPure)
+	bool IsOccupied() const { return IsValid(Occupant); };
+	
 	UFUNCTION(BlueprintImplementableEvent)
 	void BP_DoPrediction(const FSimAction& InAction);
 	
 	UFUNCTION(BlueprintImplementableEvent)
 	void BP_DoAction(const FSimAction& InAction);
+
+	UFUNCTION(BlueprintCallable)
+	void DoSpawn();
+
+	UFUNCTION(BlueprintImplementableEvent)
+	void BP_DoSpawn();
 	
 protected:
 
@@ -57,6 +66,9 @@ protected:
 
 	UPROPERTY(BlueprintReadOnly)
 	EFactoryCellState State = EFactoryCellState::None;
+
+	UPROPERTY(BlueprintReadWrite)
+	AActor* Occupant = nullptr;
 
 	FFactoryCellParams CellParams;
 };

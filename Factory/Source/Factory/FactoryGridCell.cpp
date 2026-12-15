@@ -12,9 +12,6 @@ void AFactoryGridCell::Initialize(AFactoryGrid* Grid, const FFactoryCellParams& 
 	ensure(IsValid(Grid));
 	ParentGrid = Grid;
 	CellParams = InParams;
-
-	//@TODO use an initialized enum flag
-	// assert/check it down in SetCellState
 }
 
 void AFactoryGridCell::SetCellState(EFactoryCellState InState)
@@ -28,15 +25,19 @@ void AFactoryGridCell::SetCellState(EFactoryCellState InState)
 	UE_LOG(LogFactory, Log, TEXT("Updating Cell[%d,%d] from %d to %d"), GetColumn(), GetRow(), State, InState)
 	State = InState;
 
+	//@TODO local UX for various cell states
 	switch (State)
 	{
 		case EFactoryCellState::Selected:
-			//@TODO alert parent grid
-			break;
-		
 		case EFactoryCellState::None:
 		case EFactoryCellState::Hovered:
 		default:
 			break;
 	}
+}
+
+void AFactoryGridCell::DoSpawn()
+{
+	BP_DoSpawn();
+	ensureMsgf(IsOccupied(), TEXT("The design idea is that we're spawning something in this cell."));
 }

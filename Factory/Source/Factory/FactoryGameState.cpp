@@ -8,6 +8,7 @@
 #include "FactoryGrid.h"
 #include "FactoryPlayerController.h"
 #include "FactorySettings.h"
+#include "FactoryTypes.h"
 #include "Engine/AssetManager.h"
 #include "Net/UnrealNetwork.h"
 
@@ -132,8 +133,7 @@ void AFactoryGameState::Local_SimTick()
 
 	// Step 3. Advance the local simulation to TargetTime
 	Local_SimTime++;
-	OnLocalSimAdvance.Broadcast(Local_SimTime);
-	TRACE_BOOKMARK(TEXT("[Local] Sim TICK | Time=%d"), Local_SimTime);
+	Grid->DoStep(Local_SimTime);
 
 	Server_ConfirmTime(Local_SimTime);
 
@@ -167,7 +167,7 @@ void AFactoryGameState::Local_ConfirmFrame(const AActor* Context, const FSimConf
 {
 	AFactoryGameState& State = Get(Context);
 	int32 NewTime = InFrame.Timestamp;
-	if (ensure(State.Local_ConfirmedServerTime < NewTime))
+	if (State.Local_ConfirmedServerTime < NewTime)
 	{
 		State.Local_ConfirmedServerTime = NewTime;
 		for (const FSimAction& Action : InFrame.Actions)
@@ -176,6 +176,10 @@ void AFactoryGameState::Local_ConfirmFrame(const AActor* Context, const FSimConf
 			ensure(Action.Timestamp == State.Local_ConfirmedServerTime); // kinda silly and redundant but I want to be thorough
 			State.ConfirmedActionQueue.Add(Action);
 		}
+	}
+	else
+	{
+		UE_LOG(LogFactory, Warning, TEXT("Processing a late frame. ConfirmedTime=%d | NewTime=%d"), State.Local_ConfirmedServerTime, NewTime);
 	}
 }
 

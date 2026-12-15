@@ -5,6 +5,7 @@
 
 #include "FactoryGameState.h"
 #include "FactoryGridCell.h"
+#include "FactoryTypes.h"
 #include "Engine/AssetManager.h"
 
 #if WITH_EDITOR
@@ -122,14 +123,20 @@ AFactoryGridCell* AFactoryGrid::GetCell(int32 Row, int32 Column)
 	return nullptr;
 }
 
+void AFactoryGrid::DoStep(int32 NewSimTime)
+{
+	TRACE_BOOKMARK(TEXT("[Local] Grid Sim Step | Time=%d"), NewSimTime);
+	ensure(GridSimTime < NewSimTime);
+	GridSimTime = NewSimTime;
+	BP_DoStep(NewSimTime);	
+}
+
 void AFactoryGrid::DoAction(const FSimAction& InAction)
 {
 	AFactoryGridCell* Cell = GetCell(InAction.GridRow, InAction.GridColumn);
 
-	if (!ensureMsgf(IsValid(Cell), TEXT("Failed to find cell at Row=%d, Col=%d"), InAction.GridRow, InAction.GridColumn))
+	if (ensureMsgf(IsValid(Cell), TEXT("Failed to find cell at Row=%d, Col=%d"), InAction.GridRow, InAction.GridColumn))
 	{
-		return;
+		Cell->BP_DoAction(InAction);
 	}
-
-	Cell->BP_DoAction(InAction);
 }
