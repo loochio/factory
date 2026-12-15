@@ -24,12 +24,18 @@ public:
 		return GetDefault<UFactorySettings>();
 	}
 
-	UFUNCTION(BlueprintPure, Category = "Factory Settings")
-	static float GetTimePerSimTick()
-	{
-		return GetDefault<UFactorySettings>()->LocalSimTickPerSec;
-	}
+	UFUNCTION(BlueprintPure, Category = "Presentation")
+	static FColor GetPlayerColor(int32 PlayerIndex);
 	
-	UPROPERTY(Config, EditAnywhere, Category = "Sim", meta = (ClampMin="1.0"))
+	UPROPERTY(Config, EditAnywhere, BlueprintReadonly, Category = "Sim", meta = (ClampMin="1.0"))
 	float LocalSimTickPerSec = 4;
+
+	UPROPERTY(Config, EditAnywhere, BlueprintReadonly, Category = "Sim", meta = (ClampMin="1"))
+	int32 MaxPlayerCount = 4;
+	
+	UPROPERTY(Config, EditAnywhere, BlueprintReadonly, Category = "Presentation")
+	FColor PlayerDefaultColor = FColor(1.0f, 0.f, 1.f, 1.f);
+
+	UPROPERTY(Config, EditAnywhere, BlueprintReadonly, Category = "Presentation")
+	TMap<int32, FColor> PlayerColorMap;
 };
