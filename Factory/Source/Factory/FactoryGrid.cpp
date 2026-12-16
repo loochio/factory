@@ -128,7 +128,15 @@ void AFactoryGrid::DoStep(int32 NewSimTime)
 	TRACE_BOOKMARK(TEXT("[Local] Grid Sim Step | Time=%d"), NewSimTime);
 	ensure(GridSimTime < NewSimTime);
 	GridSimTime = NewSimTime;
-	BP_DoStep(NewSimTime);	
+	BP_DoStep(NewSimTime);
+
+	for (AFactoryGridCell* Cell : Cells)
+	{
+		if (ensure(IsValid(Cell)))
+		{
+			Cell->BP_DoStep(GridSimTime);
+		}
+	}
 }
 
 void AFactoryGrid::DoAction(const FSimAction& InAction)

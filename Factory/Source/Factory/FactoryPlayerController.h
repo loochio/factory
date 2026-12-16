@@ -30,7 +30,7 @@ public:
 	
 protected:
 	
-	// Input handlers 
+	// Input handlers
 	void OnInputConfirm_MoveUp();
 	void OnInputConfirm_MoveDown();
 	void OnInputConfirm_MoveLeft();

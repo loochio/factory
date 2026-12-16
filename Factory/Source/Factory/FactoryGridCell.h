@@ -58,6 +58,9 @@ public:
 
 	UFUNCTION(BlueprintImplementableEvent)
 	void BP_DoSpawn();
+
+	UFUNCTION(BlueprintImplementableEvent)
+	void BP_DoStep(int32 Timestamp);
 	
 protected:
 
