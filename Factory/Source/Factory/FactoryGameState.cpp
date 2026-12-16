@@ -173,6 +173,16 @@ int32 AFactoryGameState::GetLocalSimTime(AActor* Context)
 void AFactoryGameState::Local_ConfirmFrame(const AActor* Context, const FSimConfirmedFrame& InFrame)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(AFactoryGameState::Local_ConfirmFrame);
+
+	//@TODO there is a subtle bug here to fix.
+	// RPCs can arrive out of order for the client, meaning we can receive frames [2, 1]
+	// This code will process Frame 2 first and will skip+warning that Frame 1 was skipped.
+	// This will create desyncs if the skipped from contained a Sim Action!
+	//
+	// We need to linearly process each confirmed time frame, in order.
+	//@TODO the fix involves 
+	//	1. buffering these entire confirmed frames
+	//	2. Processing frames incrementally, 1 at a time (do not allow skipping from 0 -> 2)
 	
 	AFactoryGameState& State = Get(Context);
 	int32 NewTime = InFrame.Timestamp;
