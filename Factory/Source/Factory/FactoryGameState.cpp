@@ -72,10 +72,14 @@ void AFactoryGameState::RegisterGrid(AFactoryGrid* InGrid)
 	// Local sim is ready, start Ticking
 	ensure(IsReadyForLocalSim());
 	ensure(!LocalSimTickHandle.IsValid());
-	
+
+	float TickRateSetting = 1.f;
 	const UFactorySettings* Settings = GetDefault<UFactorySettings>();
-	check(Settings);
-	const float TickRateSetting = Settings->LocalSimTickPerSec;
+	if (ensure(Settings))
+	{
+		TickRateSetting = Settings->LocalSimTickPerSec;
+	}
+	
 	const float TimerRate = FMath::IsNearlyZero(TickRateSetting) ? 1.f : 1.f/TickRateSetting; // avoid a div-by-0
 	
 	UWorld* World = GetWorld();
@@ -85,7 +89,19 @@ void AFactoryGameState::RegisterGrid(AFactoryGrid* InGrid)
 
 void AFactoryGameState::Local_SimTick()
 {
-	TRACE_CPUPROFILER_EVENT_SCOPE(Factory::Local_SimTick); 
+	SimTick();
+}
+
+void AFactoryGameState::SimTick(int32 Iteration /*=0*/)
+{
+	TRACE_CPUPROFILER_EVENT_SCOPE(Factory::Local_SimTick);
+
+	constexpr int32 SIMTICK_RECURSION_GUARD = 10;
+	if (Iteration > SIMTICK_RECURSION_GUARD)
+	{
+		UE_LOG(LogFactory, Log, TEXT("SimTime=%d - Reached maximum recursive SimTicks for this step."), Local_SimTime);
+		return;
+	}
 	
 	if (!ensure(IsReadyForLocalSim()))
 	{
@@ -93,21 +109,17 @@ void AFactoryGameState::Local_SimTick()
 	}
 
 	bool bServer = HasAuthority();
-	
-	// Step 1. Wait for Server Update
+
+	// "Lock" the local sim if we are caught up with the server 
+	// ie the "lock" in our lockstep model.
 	if (!bServer && Local_SimTime == Local_ConfirmedServerTime)
 	{
-		// Local sim is "locked".
-		// ie the "lock" in our lockstep model.
-		// During this part, the UI/UX should display some sort of status that we are waiting for the local sim to catchup.
-
 		//@TODO might want to broadcast a delegate here
-		// Likely that we need some frontend feedback during Lockstep
-		
+		// During this part, the UI/UX should display some sort of status that we are waiting for the local sim to catchup.
 		return;
 	}
 
-	// Step 2. Process Action Server confirmed Queue
+	// Process Action Server confirmed Queue
 	check(IsValid(Grid));
 	for (const FSimAction& Action : ConfirmedActionQueue)
 	{
@@ -142,14 +154,13 @@ void AFactoryGameState::Local_SimTick()
 	{
 		if (!bServer && Local_SimTime < Local_ConfirmedServerTime)
 		{
-			Local_SimTick();
+			SimTick(Iteration+1);
 
-			//@TODO this is kind of hacky. We're fast forwarding the local sim for a more responsive client experience.
+			//@TODO We're fast forwarding the local sim for a more responsive client experience.
 			// Without this catchup, remote clients that are behind by N frames, will continue to stay that far behind for the entire session.
 			// This results in laggy client input response times.
 			//
 			//@TODO long term solutions will need to consider Late Joiners, and how we sync them to an existing longer session.
-			//@TODO this likely needs a MAX_CATCHUP_COUNT to avoid big frame hitches.
 		}
 	}
 }
@@ -200,6 +211,7 @@ void AFactoryGameState::Server_QueueAction(const AActor* Context, const FSimActi
 	State.ServerActionQueue.Add(InAction);
 
 	//@TODO design question: how do we want to sort incoming messages
+	// Current sorting is based on the locally perceived timestamp.
 	State.ServerActionQueue.Sort([](const FSimAction& A, const FSimAction& B)
 	{
 		return A.Timestamp < B.Timestamp;

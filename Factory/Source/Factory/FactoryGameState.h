@@ -31,10 +31,12 @@ public:
 	bool IsReadyForLocalSim() const;
 	void RegisterGrid(AFactoryGrid* InGrid);
 
+	UFUNCTION(BlueprintPure)
 	static int32 GetLocalSimTime(AActor* Context);
 
 	// Local sim tick (on server or remote clients) advance the simulation up to our lockstep
 	void Local_SimTick();
+	void SimTick(int32 Iteration = 0);
 	
 	// Confirm our current time, along with any acitons that took place on this timestamp.
 	static void Local_ConfirmFrame(const AActor* Context, const FSimConfirmedFrame& InFrame);
@@ -56,6 +58,7 @@ protected:
 	int32 Local_ConfirmedServerTime = 0;
 
 	// Example replication, server confirmed time replicated to the client
+	// NOTE: This value is not used in our simulation. We're only implementing this for networking demo purposes. 
 	UPROPERTY(BlueprintReadOnly, Replicated)
 	int32 Server_ReplicatedConfirmTime = 0;
 

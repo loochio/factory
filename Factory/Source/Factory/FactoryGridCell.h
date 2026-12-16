@@ -61,7 +61,7 @@ public:
 	
 protected:
 
-	UPROPERTY()
+	UPROPERTY(BlueprintReadOnly)
 	TObjectPtr<AFactoryGrid> ParentGrid = nullptr;
 
 	UPROPERTY(BlueprintReadOnly)
