@@ -1,6 +1,3 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "FactoryGameState.h"
 
 #include "EngineUtils.h"
@@ -44,7 +41,6 @@ void AFactoryGameState::EndPlay(EEndPlayReason::Type EndPlayReason)
 	{
 		FTimerManager& TimerMgr = World->GetTimerManager();
 		TimerMgr.ClearTimer(LocalSimTickHandle);
-		TimerMgr.ClearTimer(ServerProcessHandle);
 	}
 
 	Super::EndPlay(EndPlayReason);
@@ -80,7 +76,7 @@ void AFactoryGameState::RegisterGrid(AFactoryGrid* InGrid)
 		TickRateSetting = Settings->LocalSimTickPerSec;
 	}
 	
-	const float TimerRate = FMath::IsNearlyZero(TickRateSetting) ? 1.f : 1.f/TickRateSetting; // avoid a div-by-0
+	const float TimerRate = FMath::IsNearlyZero(TickRateSetting) ? 1.f : 1.f / TickRateSetting; // avoid a div-by-0
 	
 	UWorld* World = GetWorld();
 	FTimerManager& TimerMgr = World->GetTimerManager();
@@ -94,9 +90,9 @@ void AFactoryGameState::Local_SimTick()
 
 void AFactoryGameState::SimTick(int32 Iteration /*=0*/)
 {
-	TRACE_CPUPROFILER_EVENT_SCOPE(Factory::Local_SimTick);
+	TRACE_CPUPROFILER_EVENT_SCOPE(AFactoryGameState::SimTick);
 
-	constexpr int32 SIMTICK_RECURSION_GUARD = 10;
+	const int32 SIMTICK_RECURSION_GUARD = 10;
 	if (Iteration > SIMTICK_RECURSION_GUARD)
 	{
 		UE_LOG(LogFactory, Log, TEXT("SimTime=%d - Reached maximum recursive SimTicks for this step."), Local_SimTime);
@@ -176,6 +172,8 @@ int32 AFactoryGameState::GetLocalSimTime(AActor* Context)
 
 void AFactoryGameState::Local_ConfirmFrame(const AActor* Context, const FSimConfirmedFrame& InFrame)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(AFactoryGameState::Local_ConfirmFrame);
+	
 	AFactoryGameState& State = Get(Context);
 	int32 NewTime = InFrame.Timestamp;
 	if (State.Local_ConfirmedServerTime < NewTime)
@@ -196,6 +194,8 @@ void AFactoryGameState::Local_ConfirmFrame(const AActor* Context, const FSimConf
 
 void AFactoryGameState::Server_QueueAction(const AActor* Context, const FSimAction& InAction)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(AFactoryGameState::Server_QueueAction);
+	
 	if (!IsValid(Context))
 	{
 		return;
@@ -220,6 +220,8 @@ void AFactoryGameState::Server_QueueAction(const AActor* Context, const FSimActi
 
 void AFactoryGameState::Server_ConfirmTime(int32 Time)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(AFactoryGameState::Server_ConfirmTime);
+	
 	if (!HasAuthority())
 	{
 		return;

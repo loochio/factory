@@ -1,5 +1,3 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
@@ -29,8 +27,11 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	
 	bool IsReadyForLocalSim() const;
+
+	// Initial grid registration for local simulation. Required before we start ticking our local sim.
 	void RegisterGrid(AFactoryGrid* InGrid);
 
+	// Local sim time held by this game state.
 	UFUNCTION(BlueprintPure)
 	static int32 GetLocalSimTime(AActor* Context);
 
@@ -65,13 +66,12 @@ protected:
 	// Confirmed actions from the server. We much process these locally.
 	TArray<FSimAction> ConfirmedActionQueue;
 
-	// Queued actions, waiting ot be processed.
+	// Queued actions, waiting to be processed.
 	TArray<FSimAction> ServerActionQueue;
 
-	// Cached grid actor pointer, spawned from our initial GridClass.
+	// Cached grid actor pointer, handles most of the local deterministic simulation
 	UPROPERTY()
 	TObjectPtr<AFactoryGrid> Grid;
 	
 	FTimerHandle LocalSimTickHandle;
-	FTimerHandle ServerProcessHandle;
 };
