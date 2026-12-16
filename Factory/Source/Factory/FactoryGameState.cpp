@@ -108,6 +108,7 @@ void AFactoryGameState::SimTick(int32 Iteration /*=0*/)
 
 	// "Lock" the local sim if we are caught up with the server 
 	// ie the "lock" in our lockstep model.
+	//@TODO we need a server buffer 
 	if (!bServer && Local_SimTime == Local_ConfirmedServerTime)
 	{
 		//@TODO might want to broadcast a delegate here
@@ -193,12 +194,15 @@ void AFactoryGameState::Local_ConfirmFrame(const AActor* Context, const FSimConf
 		{
 			ensure(Action.Timestamp == NewTime);
 			ensure(Action.Timestamp == State.Local_ConfirmedServerTime); // kinda silly and redundant but I want to be thorough
+
+			//@TODO better client response for server process
 			State.ConfirmedActionQueue.Add(Action);
 		}
 	}
 	else
 	{
-		UE_LOG(LogFactory, Warning, TEXT("Processing a late frame. ConfirmedTime=%d | NewTime=%d"), State.Local_ConfirmedServerTime, NewTime);
+		int32 PlayerIndex = 0;
+		UE_LOG(LogFactory, Warning, TEXT("[%d] Processing a late frame. ConfirmedTime=%d | NewTime=%d"), PlayerIndex, State.Local_ConfirmedServerTime, NewTime);
 	}
 }
 
@@ -206,14 +210,14 @@ void AFactoryGameState::Server_QueueAction(const AActor* Context, const FSimActi
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(AFactoryGameState::Server_QueueAction);
 	
-	if (!IsValid(Context))
+	if (!ensure(IsValid(Context)))
 	{
 		return;
 	}
 	
 	AFactoryGameState& State = Get(Context);
 
-	if (!State.HasAuthority())
+	if (!ensure(State.HasAuthority()))
 	{
 		return;
 	}
